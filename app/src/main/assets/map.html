@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kauno orų žemėlapis</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .kaunas-pin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
+    }
+
+    .kaunas-pin-badge {
+      background: #1d4ed8;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 13px;
+      line-height: 1;
+      padding: 7px 11px;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28);
+      white-space: nowrap;
+    }
+
+    .kaunas-pin-dot {
+      width: 10px;
+      height: 10px;
+      background: #1d4ed8;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      margin-top: -3px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+      padding: 2px;
+    }
+
+    .leaflet-popup-content {
+      margin: 12px 14px;
+      min-width: 196px;
+    }
+
+    .popup-city {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 2px 0;
+    }
+
+    .popup-date {
+      font-size: 12px;
+      color: #64748b;
+      margin: 0 0 10px 0;
+    }
+
+    .popup-temp-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .popup-temp {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1d4ed8;
+    }
+
+    .popup-condition {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+      text-align: right;
+    }
+
+    .popup-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    .popup-metric strong {
+      color: #0f172a;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script>
+    const map = L.map('map', {
+      zoomControl: true,
+      attributionControl: true
+    }).setView([54.8985, 23.9036], 12);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    let weatherMarker = null;
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function buildPinIcon(minTemp, maxTemp) {
+      const label = Math.round(minTemp) + '° / ' + Math.round(maxTemp) + '°';
+      return L.divIcon({
+        className: '',
+        html:
+          '<div class="kaunas-pin">' +
+            '<div class="kaunas-pin-badge">' + escapeHtml(label) + '</div>' +
+            '<div class="kaunas-pin-dot"></div>' +
+          '</div>',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+        popupAnchor: [0, -34]
+      });
+    }
+
+    function buildPopupHtml(data) {
+      const tempText = Math.round(data.minTemp) + '°C .. ' + Math.round(data.maxTemp) + '°C';
+      const windText = Number(data.maxWindSpeed).toFixed(1) + ' m/s';
+      const precipText = Number(data.totalPrecipitation).toFixed(1) + ' mm';
+      const humidityText = Math.round(data.humidityAvg) + '%';
+      const feelsText = Math.round(data.feelsLikeAvg) + '°C';
+
+      return (
+        '<div>' +
+          '<div class="popup-city">' + escapeHtml(data.placeName) + '</div>' +
+          '<div class="popup-date">' + escapeHtml(data.fullDateLabel) + '</div>' +
+          '<div class="popup-temp-row">' +
+            '<span class="popup-temp">' + escapeHtml(tempText) + '</span>' +
+            '<span class="popup-condition">' + escapeHtml(data.conditionLabelLt) + '</span>' +
+          '</div>' +
+          '<div class="popup-metrics">' +
+            '<div class="popup-metric">Vėjas: <strong>' + escapeHtml(windText) + '</strong></div>' +
+            '<div class="popup-metric">Krituliai: <strong>' + escapeHtml(precipText) + '</strong></div>' +
+            '<div class="popup-metric">Juntama: <strong>' + escapeHtml(feelsText) + '</strong></div>' +
+            '<div class="popup-metric">Drėgmė: <strong>' + escapeHtml(humidityText) + '</strong></div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    window.setKaunasWeatherMarker = function(data) {
+      if (!data || !Number.isFinite(data.latitude) || !Number.isFinite(data.longitude)) {
+        return;
+      }
+
+      const latLng = [data.latitude, data.longitude];
+      const icon = buildPinIcon(data.minTemp, data.maxTemp);
+      const popupHtml = buildPopupHtml(data);
+
+      if (!weatherMarker) {
+        weatherMarker = L.marker(latLng, { icon: icon }).addTo(map);
+        weatherMarker.bindPopup(popupHtml, {
+          maxWidth: 270,
+          closeButton: true
+        });
+        map.setView(latLng, 12);
+        weatherMarker.openPopup();
+      } else {
+        weatherMarker.setLatLng(latLng);
+        weatherMarker.setIcon(icon);
+        weatherMarker.setPopupContent(popupHtml);
+        weatherMarker.openPopup();
+      }
+    };
+  </script>
+</body>
+</html>
